@@ -1,9 +1,11 @@
-// Estado Global da Aplicação com LocalStorage
+// Estado Global da Aplicação com LocalStorage & Supabase
 const STORAGE_KEY_TX = 'gestor360_transactions_v1';
 const STORAGE_KEY_LEADS = 'gestor360_leads_v1';
 const STORAGE_KEY_API = 'gestor360_gemini_key_v1';
 const STORAGE_KEY_GOAL = 'gestor360_monthly_goal_v1';
 const STORAGE_KEY_BRANDING = 'gestor360_company_name_v1';
+const STORAGE_KEY_SUPABASE_URL = 'gestor360_sp_url_v1';
+const STORAGE_KEY_SUPABASE_KEY = 'gestor360_sp_key_v1';
 
 // Dados Iniciais de Demonstração (Agosto de 2026)
 const INITIAL_TRANSACTIONS = [
@@ -29,12 +31,27 @@ let geminiApiKey = localStorage.getItem(STORAGE_KEY_API) || '';
 let monthlyGoal = parseFloat(localStorage.getItem(STORAGE_KEY_GOAL)) || 10000.00;
 let companyName = localStorage.getItem(STORAGE_KEY_BRANDING) || 'Seu Negócio';
 
+let supabaseUrl = localStorage.getItem(STORAGE_KEY_SUPABASE_URL) || '';
+let supabaseKey = localStorage.getItem(STORAGE_KEY_SUPABASE_KEY) || '';
+let supabaseClient = null;
+let currentUser = null;
+let currentAuthTab = 'signin';
+
 let chartFinancialInstance = null;
 let chartLeadsInstance = null;
 let deferredPrompt = null;
 let searchQuery = '';
 
-// PWA Service Worker
+// Inicializar Supabase se as credenciais existirem
+if (supabaseUrl && supabaseKey && window.supabase) {
+  try {
+    supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey);
+  } catch (err) {
+    console.log('Erro ao iniciar Supabase:', err);
+  }
+}
+
+// Service Worker PWA
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW registration error:', err));
@@ -61,11 +78,175 @@ function installPWA() {
 }
 
 // Inicializar Aplicação
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   loadBranding();
+  checkSupabaseSession();
   renderApp();
   updateSimulator();
 });
+
+// Checar Sessão de Usuário no Supabase
+async function checkSupabaseSession() {
+  const statusBadge = document.getElementById('db-status-badge');
+  const userEmailDisplay = document.getElementById('user-email-display');
+  const authBtn = document.getElementById('auth-btn-login');
+
+  if (supabaseClient) {
+    statusBadge.textContent = 'Banco Supabase Conectado';
+    statusBadge.className = 'text-[10px] text-emerald-400 font-semibold';
+
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (session && session.user) {
+      currentUser = session.user;
+      if (userEmailDisplay) userEmailDisplay.textContent = currentUser.email;
+      if (authBtn) {
+        authBtn.textContent = 'Sair da Conta';
+        authBtn.onclick = handleSignOut;
+      }
+      await fetchUserDataFromSupabase();
+      return;
+    }
+  } else {
+    if (statusBadge) statusBadge.textContent = 'Modo Local (Offline)';
+  }
+}
+
+// Buscar Dados do Usuário no Supabase
+async function fetchUserDataFromSupabase() {
+  if (!supabaseClient || !currentUser) return;
+
+  try {
+    // Buscar Perfil
+    const { data: profile } = await supabaseClient.from('profiles').select('*').eq('user_id', currentUser.id).single();
+    if (profile) {
+      companyName = profile.company_name || companyName;
+      monthlyGoal = profile.monthly_goal || monthlyGoal;
+      localStorage.setItem(STORAGE_KEY_BRANDING, companyName);
+      localStorage.setItem(STORAGE_KEY_GOAL, monthlyGoal.toString());
+      loadBranding();
+    }
+
+    // Buscar Transações
+    const { data: txData } = await supabaseClient.from('transactions').select('*').eq('user_id', currentUser.id);
+    if (txData && txData.length > 0) {
+      transactions = txData.map(t => ({
+        id: t.id,
+        date: t.transaction_date,
+        desc: t.description,
+        category: t.category,
+        type: t.type,
+        amount: parseFloat(t.amount)
+      }));
+      saveDataLocal();
+    }
+
+    // Buscar Leads
+    const { data: leadData } = await supabaseClient.from('leads').select('*').eq('user_id', currentUser.id);
+    if (leadData && leadData.length > 0) {
+      leads = leadData.map(l => ({
+        id: l.id,
+        name: l.name,
+        phone: l.phone,
+        source: l.source,
+        stage: l.stage,
+        value: parseFloat(l.estimated_value)
+      }));
+      saveDataLocal();
+    }
+
+    renderApp();
+  } catch (err) {
+    console.log('Erro ao sincronizar dados do Supabase:', err);
+  }
+}
+
+// Configurar Credenciais do Supabase
+function saveSupabaseConfig() {
+  const url = document.getElementById('supabase-url').value.trim();
+  const key = document.getElementById('supabase-key').value.trim();
+
+  if (url && key) {
+    supabaseUrl = url;
+    supabaseKey = key;
+    localStorage.setItem(STORAGE_KEY_SUPABASE_URL, url);
+    localStorage.setItem(STORAGE_KEY_SUPABASE_KEY, key);
+
+    if (window.supabase) {
+      supabaseClient = window.supabase.createClient(url, key);
+    }
+    closeModal('supabase');
+    checkSupabaseSession();
+    alert('Supabase conectado com sucesso!');
+  }
+}
+
+// Modais de Autenticação
+function switchAuthTab(tab) {
+  currentAuthTab = tab;
+  const title = document.getElementById('auth-modal-title');
+  const btn = document.getElementById('auth-submit-btn');
+  const companyField = document.getElementById('field-company-name');
+  const tabSignin = document.getElementById('auth-tab-signin');
+  const tabSignup = document.getElementById('auth-tab-signup');
+
+  if (tab === 'signup') {
+    title.textContent = 'Criar Conta Pro no Gestor 360°';
+    btn.textContent = 'Criar Conta Pro';
+    companyField.classList.remove('hidden');
+    tabSignup.className = 'flex-1 py-2 text-primary-light border-b-2 border-primary';
+    tabSignin.className = 'flex-1 py-2 text-gray-400 hover:text-white';
+  } else {
+    title.textContent = 'Entrar no Gestor 360°';
+    btn.textContent = 'Entrar';
+    companyField.classList.add('hidden');
+    tabSignin.className = 'flex-1 py-2 text-primary-light border-b-2 border-primary';
+    tabSignup.className = 'flex-1 py-2 text-gray-400 hover:text-white';
+  }
+}
+
+// Submeter Autenticação
+async function handleAuthSubmit(e) {
+  e.preventDefault();
+  const email = document.getElementById('auth-email').value;
+  const password = document.getElementById('auth-password').value;
+  const compName = document.getElementById('auth-company').value || 'Minha Empresa';
+
+  if (!supabaseClient) {
+    alert('Por favor, configure o Supabase primeiro clicando no botão "Banco Supabase" no rodapé!');
+    closeModal('auth');
+    openModal('supabase');
+    return;
+  }
+
+  if (currentAuthTab === 'signup') {
+    const { data, error } = await supabaseClient.auth.signUp({
+      email, password,
+      options: { data: { company_name: compName } }
+    });
+    if (error) { alert(`Erro no cadastro: ${error.message}`); return; }
+    alert('Conta criada com sucesso! Você já pode entrar.');
+    switchAuthTab('signin');
+  } else {
+    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+    if (error) { alert(`Erro ao entrar: ${error.message}`); return; }
+    currentUser = data.user;
+    closeModal('auth');
+    await checkSupabaseSession();
+    alert(`Bem-vindo de volta, ${email}!`);
+  }
+}
+
+// Sair da Conta (Logout)
+async function handleSignOut() {
+  if (supabaseClient) {
+    await supabaseClient.auth.signOut();
+    currentUser = null;
+    document.getElementById('user-email-display').textContent = 'Visitante (Demo)';
+    document.getElementById('auth-btn-login').textContent = 'Entrar / Criar';
+    document.getElementById('auth-btn-login').onclick = () => openModal('auth');
+    alert('Você saiu da sua conta.');
+  }
+}
 
 // Alternar Abas (Tabs)
 function switchTab(tabName) {
@@ -118,16 +299,13 @@ function renderApp() {
   document.getElementById('kpi-conversion').textContent = `${conversionRate}%`;
   document.getElementById('kpi-deals-count').textContent = wonLeads;
 
-  // Atualizar Barra de Progresso da Meta
   updateGoalProgress(totalIncome);
-
   renderTransactionsTables(filteredTx);
   renderKanbanCRM();
   renderCharts();
   lucide.createIcons();
 }
 
-// Atualizar Barra de Meta do Mês
 function updateGoalProgress(currentIncome) {
   const percent = Math.min(100, ((currentIncome / monthlyGoal) * 100)).toFixed(1);
   const bar = document.getElementById('goal-progress-bar');
@@ -183,7 +361,6 @@ function formatDate(dateStr) {
   return `${day}/${month}/${year}`;
 }
 
-// Renderizar CRM Kanban + WhatsApp Direct
 function renderKanbanCRM() {
   const stages = ['lead', 'contact', 'proposal', 'won'];
 
@@ -211,11 +388,9 @@ function renderKanbanCRM() {
           <div class="flex items-center justify-between pt-2 border-t border-glass-border">
             <span class="font-extrabold text-emerald-400 text-xs">${formatCurrency(l.value)}</span>
             <div class="flex items-center gap-1">
-              <!-- Botão WhatsApp Direct -->
               <button onclick="openWhatsApp('${l.phone}', '${l.name}', ${l.value})" title="Abrir WhatsApp Direct" class="text-xs bg-emerald-500/20 text-emerald-400 hover:bg-emerald-500 hover:text-white p-1 rounded transition-colors">
                 <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
               </button>
-
               ${stage !== 'won' ? `
                 <button onclick="moveLeadStage('${l.id}')" title="Avançar Etapa" class="text-xs bg-surface-dark hover:bg-primary text-gray-300 hover:text-white p-1 rounded transition-colors">
                   <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
@@ -232,37 +407,44 @@ function renderKanbanCRM() {
   });
 }
 
-// Abrir WhatsApp Direct com Mensagem Pronta de Vendas
 function openWhatsApp(phone, leadName, value) {
-  if (!phone) {
-    alert('Este lead não possui um número de WhatsApp cadastrado!');
-    return;
-  }
+  if (!phone) { alert('Este lead não possui um número de WhatsApp cadastrado!'); return; }
   const cleanPhone = phone.replace(/\D/g, '');
   const msg = encodeURIComponent(`Olá ${leadName}! Tudo bem? Gostaria de conversar com você sobre a proposta de ${formatCurrency(value)} que preparamos para o seu negócio!`);
   window.open(`https://wa.me/${cleanPhone}?text=${msg}`, '_blank');
 }
 
-function moveLeadStage(leadId) {
+async function moveLeadStage(leadId) {
   const nextStageMap = { lead: 'contact', contact: 'proposal', proposal: 'won' };
-  leads = leads.map(l => l.id === leadId ? { ...l, stage: nextStageMap[l.stage] || l.stage } : l);
-  saveData();
+  const newStage = nextStageMap[leads.find(l => l.id === leadId)?.stage] || 'won';
+  leads = leads.map(l => l.id === leadId ? { ...l, stage: newStage } : l);
+  
+  saveDataLocal();
+  if (supabaseClient && currentUser) {
+    await supabaseClient.from('leads').update({ stage: newStage }).eq('id', leadId);
+  }
   renderApp();
 }
 
-function deleteTransaction(id) {
+async function deleteTransaction(id) {
   transactions = transactions.filter(t => t.id !== id);
-  saveData();
+  saveDataLocal();
+  if (supabaseClient && currentUser) {
+    await supabaseClient.from('transactions').delete().eq('id', id);
+  }
   renderApp();
 }
 
-function deleteLead(id) {
+async function deleteLead(id) {
   leads = leads.filter(l => l.id !== id);
-  saveData();
+  saveDataLocal();
+  if (supabaseClient && currentUser) {
+    await supabaseClient.from('leads').delete().eq('id', id);
+  }
   renderApp();
 }
 
-function saveData() {
+function saveDataLocal() {
   localStorage.setItem(STORAGE_KEY_TX, JSON.stringify(transactions));
   localStorage.setItem(STORAGE_KEY_LEADS, JSON.stringify(leads));
 }
@@ -270,7 +452,6 @@ function saveData() {
 function openModal(type) { document.getElementById(`modal-${type}`).classList.remove('hidden'); }
 function closeModal(type) { document.getElementById(`modal-${type}`).classList.add('hidden'); }
 
-// Personalização da Marca
 function loadBranding() {
   const nameEl = document.getElementById('company-name-display');
   const inputEl = document.getElementById('branding-input-name');
@@ -278,22 +459,27 @@ function loadBranding() {
   if (inputEl) inputEl.value = companyName;
 }
 
-function saveBranding() {
+async function saveBranding() {
   const val = document.getElementById('branding-input-name').value.trim();
   if (val) {
     companyName = val;
     localStorage.setItem(STORAGE_KEY_BRANDING, companyName);
     loadBranding();
+    if (supabaseClient && currentUser) {
+      await supabaseClient.from('profiles').update({ company_name: companyName }).eq('user_id', currentUser.id);
+    }
     closeModal('branding');
   }
 }
 
-// Salvar Meta
-function saveGoal() {
+async function saveGoal() {
   const val = parseFloat(document.getElementById('goal-input-value').value);
   if (val > 0) {
     monthlyGoal = val;
     localStorage.setItem(STORAGE_KEY_GOAL, monthlyGoal.toString());
+    if (supabaseClient && currentUser) {
+      await supabaseClient.from('profiles').update({ monthly_goal: monthlyGoal }).eq('user_id', currentUser.id);
+    }
     closeModal('goal');
     renderApp();
   }
@@ -311,33 +497,49 @@ function saveApiKey() {
   alert('Chave do Google Gemini salva com sucesso!');
 }
 
-function saveTransaction(e) {
+async function saveTransaction(e) {
   e.preventDefault();
-  transactions.unshift({
-    id: Date.now().toString(),
-    desc: document.getElementById('tx-desc').value,
-    type: document.getElementById('tx-type').value,
-    amount: parseFloat(document.getElementById('tx-amount').value),
-    category: document.getElementById('tx-category').value,
-    date: document.getElementById('tx-date').value
-  });
-  saveData();
+  const desc = document.getElementById('tx-desc').value;
+  const type = document.getElementById('tx-type').value;
+  const amount = parseFloat(document.getElementById('tx-amount').value);
+  const category = document.getElementById('tx-category').value;
+  const date = document.getElementById('tx-date').value;
+
+  const newTx = { id: Date.now().toString(), desc, type, amount, category, date };
+  transactions.unshift(newTx);
+  saveDataLocal();
+
+  if (supabaseClient && currentUser) {
+    await supabaseClient.from('transactions').insert({
+      user_id: currentUser.id,
+      description: desc, type, amount, category, transaction_date: date
+    });
+  }
+
   closeModal('transaction');
   document.getElementById('form-transaction').reset();
   renderApp();
 }
 
-function saveLead(e) {
+async function saveLead(e) {
   e.preventDefault();
-  leads.unshift({
-    id: Date.now().toString(),
-    name: document.getElementById('lead-name').value,
-    phone: document.getElementById('lead-phone').value,
-    value: parseFloat(document.getElementById('lead-value').value),
-    source: document.getElementById('lead-source').value,
-    stage: document.getElementById('lead-stage').value
-  });
-  saveData();
+  const name = document.getElementById('lead-name').value;
+  const phone = document.getElementById('lead-phone').value;
+  const value = parseFloat(document.getElementById('lead-value').value);
+  const source = document.getElementById('lead-source').value;
+  const stage = document.getElementById('lead-stage').value;
+
+  const newLead = { id: Date.now().toString(), name, phone, value, source, stage };
+  leads.unshift(newLead);
+  saveDataLocal();
+
+  if (supabaseClient && currentUser) {
+    await supabaseClient.from('leads').insert({
+      user_id: currentUser.id,
+      name, phone, estimated_value: value, source, stage
+    });
+  }
+
   closeModal('lead');
   document.getElementById('form-lead').reset();
   renderApp();
@@ -351,7 +553,6 @@ function resetDemoData() {
   renderApp();
 }
 
-// Simulador de Metas
 function updateSimulator() {
   const sales = parseInt(document.getElementById('sim-sales').value);
   const ticket = parseFloat(document.getElementById('sim-ticket').value);
@@ -370,13 +571,11 @@ function updateSimulator() {
   document.getElementById('sim-result-year').textContent = formatCurrency(yearNet);
 }
 
-// Pesquisa Global
 function handleSearch(val) {
   searchQuery = val;
   renderApp();
 }
 
-// Backup JSON
 function exportDataJSON() {
   const backup = { companyName, monthlyGoal, transactions, leads };
   const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
@@ -386,7 +585,6 @@ function exportDataJSON() {
   a.click();
 }
 
-// Renderização dos Gráficos
 function renderCharts() {
   const ctxFinancial = document.getElementById('chart-financial').getContext('2d');
   if (chartFinancialInstance) chartFinancialInstance.destroy();
@@ -461,7 +659,6 @@ function renderCharts() {
   }
 }
 
-// Gerar Recibo PDF Individual de Transação
 function generateReceiptPDF(txId) {
   const tx = transactions.find(t => t.id === txId);
   if (!tx) return;
@@ -499,7 +696,6 @@ function generateReceiptPDF(txId) {
   });
 }
 
-// Executar Auditoria de IA Real (Gemini API se houver chave, ou Motor Analítico Avançado)
 async function runAIAudit(type) {
   const responseBox = document.getElementById('ai-response-box');
   responseBox.innerHTML = `<p class="text-accent animate-pulse font-semibold">🤖 O Copiloto de IA está analisando seus dados de caixa e CRM...</p>`;

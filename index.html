@@ -17,10 +17,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   
-  <!-- Lucide Icons, Chart.js & html2pdf CDN -->
+  <!-- Lucide Icons, Chart.js, html2pdf & Supabase JS SDK -->
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="bg-dark text-light font-sans antialiased flex h-screen overflow-hidden">
@@ -36,7 +37,7 @@
           </div>
           <div class="overflow-hidden">
             <h1 id="company-name-display" class="font-bold text-sm text-white tracking-wide truncate">Seu Negócio</h1>
-            <span class="text-[10px] text-primary-light font-semibold bg-primary/20 px-2 py-0.5 rounded-full">SISTEMA IA PRO</span>
+            <span id="badge-plan-status" class="text-[10px] text-primary-light font-semibold bg-primary/20 px-2 py-0.5 rounded-full">PLANO PRO</span>
           </div>
         </div>
         <button onclick="openModal('branding')" title="Personalizar Empresa" class="text-gray-400 hover:text-white p-1">
@@ -78,6 +79,28 @@
         <i data-lucide="download" class="w-4 h-4"></i> Instalar App no Celular
       </button>
 
+      <!-- Status de Login do Usuário / Supabase -->
+      <div id="user-status-card" class="p-3 bg-surface-card rounded-xl border border-glass-border space-y-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center font-bold text-emerald-400 text-xs">
+            <i data-lucide="user" class="w-4 h-4"></i>
+          </div>
+          <div class="overflow-hidden flex-1">
+            <p id="user-email-display" class="text-xs font-semibold text-white truncate">Visitante (Demo)</p>
+            <span id="db-status-badge" class="text-[10px] text-gray-400">Caixa Local (Offline)</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 pt-1">
+          <button id="auth-btn-login" onclick="openModal('auth')" class="w-full bg-primary hover:bg-primary-hover text-white text-[11px] font-bold py-1.5 rounded-lg text-center">
+            Entrar / Criar
+          </button>
+          <button onclick="openModal('supabase')" class="w-full bg-surface-dark hover:bg-glass border border-glass-border text-gray-300 text-[11px] font-medium py-1.5 rounded-lg text-center">
+            Banco Supabase
+          </button>
+        </div>
+      </div>
+
       <!-- Backup / Exportar Dados -->
       <div class="grid grid-cols-2 gap-2">
         <button onclick="exportDataJSON()" class="bg-surface-card hover:bg-glass border border-glass-border text-gray-300 text-[11px] font-medium p-2 rounded-lg text-center flex items-center justify-center gap-1">
@@ -101,6 +124,11 @@
       </div>
 
       <div class="flex items-center gap-3">
+        <!-- Banner de Assinatura -->
+        <button onclick="openModal('subscription')" class="hidden md:flex items-center gap-1.5 bg-gradient-to-r from-amber-500/20 to-primary/20 border border-amber-500/40 text-amber-300 text-xs font-semibold px-3 py-1.5 rounded-lg hover:opacity-90 transition-opacity">
+          <i data-lucide="crown" class="w-4 h-4 text-amber-400"></i> Plano Pro Mensal (R$ 47/mês)
+        </button>
+
         <!-- Campo de Pesquisa Geral -->
         <div class="relative hidden lg:block">
           <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-2.5"></i>
@@ -511,6 +539,109 @@
 
     </div>
   </main>
+
+  <!-- MODAL DE AUTENTICAÇÃO (LOGIN / REGISTRO SUPABASE) -->
+  <div id="modal-auth" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+    <div class="bg-surface-dark border border-glass-border w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-glass-border pb-3">
+        <h3 id="auth-modal-title" class="font-bold text-white text-sm">Entrar no Gestor 360°</h3>
+        <button onclick="closeModal('auth')" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="flex border-b border-glass-border text-xs font-semibold">
+        <button id="auth-tab-signin" onclick="switchAuthTab('signin')" class="flex-1 py-2 text-primary-light border-b-2 border-primary">Entrar</button>
+        <button id="auth-tab-signup" onclick="switchAuthTab('signup')" class="flex-1 py-2 text-gray-400 hover:text-white">Criar Conta Pro</button>
+      </div>
+
+      <form id="form-auth" onsubmit="handleAuthSubmit(event)" class="space-y-3 text-xs">
+        <div id="field-company-name" class="hidden">
+          <label class="block text-gray-400 mb-1">Nome da Empresa</label>
+          <input type="text" id="auth-company" placeholder="Ex: Minha Agência Digital" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none focus:border-primary">
+        </div>
+
+        <div>
+          <label class="block text-gray-400 mb-1">E-mail Profissional</label>
+          <input type="email" id="auth-email" required placeholder="seu@email.com" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none focus:border-primary">
+        </div>
+
+        <div>
+          <label class="block text-gray-400 mb-1">Senha</label>
+          <input type="password" id="auth-password" required placeholder="••••••••" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none focus:border-primary">
+        </div>
+
+        <div class="pt-3 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('auth')" class="px-4 py-2 text-gray-400 hover:text-white">Cancelar</button>
+          <button type="submit" id="auth-submit-btn" class="bg-primary hover:bg-primary-hover text-white font-bold px-5 py-2.5 rounded-lg shadow-button">Entrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DE CONFIGURAÇÃO SUPABASE -->
+  <div id="modal-supabase" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+    <div class="bg-surface-dark border border-glass-border w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-glass-border pb-3">
+        <h3 class="font-bold text-white text-sm">Conectar Banco Supabase (Nuvem)</h3>
+        <button onclick="closeModal('supabase')" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <p class="text-xs text-gray-300 leading-relaxed">
+        Insira a URL e a Anon Key do seu projeto no <strong>Supabase.com</strong> para sincronizar seus dados em nuvem com criptografia de ponta a ponta:
+      </p>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-gray-400 mb-1">Supabase URL</label>
+          <input type="text" id="supabase-url" placeholder="https://xyz...supabase.co" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none focus:border-primary">
+        </div>
+        <div>
+          <label class="block text-gray-400 mb-1">Supabase Anon Key</label>
+          <input type="password" id="supabase-key" placeholder="eyJhbG..." class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none focus:border-primary">
+        </div>
+      </div>
+
+      <div class="pt-3 flex justify-end gap-2">
+        <button type="button" onclick="closeModal('supabase')" class="px-4 py-2 text-xs text-gray-400">Cancelar</button>
+        <button onclick="saveSupabaseConfig()" class="bg-emerald-500 hover:opacity-90 text-white font-bold text-xs px-4 py-2 rounded-lg">Conectar Banco</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DE GERENCIAMENTO DE ASSINATURA -->
+  <div id="modal-subscription" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+    <div class="bg-surface-dark border border-glass-border w-full max-w-lg p-6 rounded-2xl shadow-2xl space-y-5">
+      <div class="flex items-center justify-between border-b border-glass-border pb-3">
+        <h3 class="font-bold text-white text-sm flex items-center gap-2">
+          <i data-lucide="crown" class="w-4 h-4 text-amber-400"></i> Plano Pro Mensal
+        </h3>
+        <button onclick="closeModal('subscription')" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="bg-gradient-to-r from-amber-500/10 via-primary/10 to-accent/10 border border-amber-500/30 p-4 rounded-xl text-xs space-y-2">
+        <div class="flex justify-between items-center">
+          <span class="text-gray-300">Status da Sua Assinatura:</span>
+          <span class="bg-emerald-500/20 text-emerald-400 font-bold px-2 py-0.5 rounded-md uppercase">ATIVO</span>
+        </div>
+        <p class="text-gray-400">Renovação Mensal: R$ 47,00/mês via Mercado Pago / Kiwify.</p>
+      </div>
+
+      <div class="space-y-2 text-xs">
+        <h4 class="font-bold text-white">Benefícios Inclusos no Seu Plano:</h4>
+        <ul class="space-y-1.5 text-gray-300">
+          <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> Sincronização em Nuvem Ilimitada no Supabase</li>
+          <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> Copiloto de IA sem limite de requisições</li>
+          <li class="flex items-center gap-2"><i data-lucide="check" class="w-4 h-4 text-emerald-400"></i> Emissão de Recibos em PDF e WhatsApp Direct</li>
+        </ul>
+      </div>
+
+      <div class="pt-3 border-t border-glass-border flex justify-between items-center">
+        <a href="https://mercadopago.com.br" target="_blank" class="bg-emerald-500 hover:opacity-90 text-white font-bold text-xs px-5 py-2.5 rounded-xl shadow-glow">
+          Gerenciar no Mercado Pago
+        </a>
+        <button onclick="closeModal('subscription')" class="text-xs text-gray-400 hover:text-white">Fechar</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal Personalização de Marca -->
   <div id="modal-branding" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden">
