@@ -1,5 +1,5 @@
 {
-  "summary": "Reestruturação completa do index.html unificando a Landing Page e o Web App em uma única aplicação SPA sem divisões.",
-  "updatedAt": "2026-08-01T20:16:53.302692100Z",
+  "summary": "Atualização do index.html com o botão destacado do Painel Admin (Mercado Pago API Token + Supabase Credentials) em evidência.",
+  "updatedAt": "2026-08-01T20:20:28.163802800Z",
   "userFacing": true
 }

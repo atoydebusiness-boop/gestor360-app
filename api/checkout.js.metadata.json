@@ -1,0 +1,5 @@
+{
+  "summary": "Criação do endpoint de checkout (api/checkout.js) que gera preferências oficiais no Mercado Pago com webhook configurado.",
+  "updatedAt": "2026-08-01T20:20:10.425904600Z",
+  "userFacing": true
+}

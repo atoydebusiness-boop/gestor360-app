@@ -1,5 +1,5 @@
 {
-  "summary": "Atualização da lógica app.js com transição SPA entre Landing Page e App, Painel de Admin para Checkout do Mercado Pago e Supabase Central.",
-  "updatedAt": "2026-08-01T20:17:08.004711400Z",
+  "summary": "Atualização da lógica do app.js com suporte completo a preferências da API do Mercado Pago, testes de conexão e cópia do Webhook URL.",
+  "updatedAt": "2026-08-01T20:20:39.428637500Z",
   "userFacing": true
 }

@@ -1,0 +1,5 @@
+{
+  "summary": "Criação da Serverless Function de Webhook do Mercado Pago (api/webhook.js) para processamento automático de pagamentos e liberação no Supabase.",
+  "updatedAt": "2026-08-01T20:20:06.715267500Z",
+  "userFacing": true
+}

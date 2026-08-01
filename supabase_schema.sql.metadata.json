@@ -1,5 +1,5 @@
 {
-  "summary": "Script SQL completo para criar o Banco de Dados no Supabase com Autenticação, Tabelas de Transações, Leads, Perfis e Segurança RLS.",
-  "updatedAt": "2026-08-01T20:09:14.774942600Z",
+  "summary": "Esquema completo do banco Supabase (supabase_schema.sql) com RLS, suporte a Mercado Pago Webhooks e profiles.",
+  "updatedAt": "2026-08-01T20:20:13.939189500Z",
   "userFacing": true
 }

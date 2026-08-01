@@ -1,4 +1,4 @@
-// Estado Global da Aplicação com LocalStorage & Supabase
+// Estado Global da Aplicação com LocalStorage, Mercado Pago API & Supabase
 const STORAGE_KEY_TX = 'gestor360_transactions_v1';
 const STORAGE_KEY_LEADS = 'gestor360_leads_v1';
 const STORAGE_KEY_API = 'gestor360_gemini_key_v1';
@@ -6,7 +6,7 @@ const STORAGE_KEY_GOAL = 'gestor360_monthly_goal_v1';
 const STORAGE_KEY_BRANDING = 'gestor360_company_name_v1';
 const STORAGE_KEY_SUPABASE_URL = 'gestor360_sp_url_v1';
 const STORAGE_KEY_SUPABASE_KEY = 'gestor360_sp_key_v1';
-const STORAGE_KEY_CHECKOUT = 'gestor360_checkout_url_v1';
+const STORAGE_KEY_MP_TOKEN = 'gestor360_mp_token_v1';
 
 // Dados Iniciais de Demonstração (Agosto de 2026)
 const INITIAL_TRANSACTIONS = [
@@ -31,7 +31,7 @@ let leads = JSON.parse(localStorage.getItem(STORAGE_KEY_LEADS)) || INITIAL_LEADS
 let geminiApiKey = localStorage.getItem(STORAGE_KEY_API) || '';
 let monthlyGoal = parseFloat(localStorage.getItem(STORAGE_KEY_GOAL)) || 10000.00;
 let companyName = localStorage.getItem(STORAGE_KEY_BRANDING) || 'Seu Negócio';
-let checkoutUrl = localStorage.getItem(STORAGE_KEY_CHECKOUT) || 'https://mercadopago.com.br';
+let mpAccessToken = localStorage.getItem(STORAGE_KEY_MP_TOKEN) || '';
 
 let supabaseUrl = localStorage.getItem(STORAGE_KEY_SUPABASE_URL) || '';
 let supabaseKey = localStorage.getItem(STORAGE_KEY_SUPABASE_KEY) || '';
@@ -79,7 +79,7 @@ function installPWA() {
   }
 }
 
-// Alternar entre Landing Page e Aplicativo
+// Alternar entre Landing Page e Aplicativo (SPA)
 function enterApp() {
   document.getElementById('view-landing').classList.add('hidden');
   document.getElementById('view-app').classList.remove('hidden');
@@ -95,26 +95,66 @@ function showLandingPage() {
   window.scrollTo(0, 0);
 }
 
-function redirectToCheckout() {
-  window.open(checkoutUrl, '_blank');
+// REDIRECIONAR PARA CHECKOUT DO MERCADO PAGO VIA API REAL
+async function redirectToCheckout() {
+  const userEmail = currentUser ? currentUser.email : 'cliente@gestor360.com';
+  
+  if (!mpAccessToken) {
+    alert('Mercado Pago API não configurado ainda. Abra o "Painel Admin" no topo para colar seu Access Token do Mercado Pago!');
+    openModal('admin');
+    return;
+  }
+
+  try {
+    const res = await fetch('/api/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mp_access_token: mpAccessToken,
+        user_email: userEmail,
+        back_url: window.location.href
+      })
+    });
+
+    const data = await res.json();
+    if (data.init_point) {
+      window.location.href = data.init_point;
+    } else {
+      alert(`Erro ao abrir checkout: ${data.error || 'Verifique o Access Token no Painel Admin.'}`);
+    }
+  } catch (err) {
+    console.error('Erro de checkout:', err);
+    alert('Não foi possível conectar com o Mercado Pago. Verifique sua conexão e tente novamente.');
+  }
 }
 
 // Painel de Configurações Admin (Mercado Pago + Supabase)
 function openAdminModal() {
-  document.getElementById('admin-checkout-url').value = checkoutUrl;
+  document.getElementById('admin-mp-token').value = mpAccessToken;
   document.getElementById('admin-supabase-url').value = supabaseUrl;
   document.getElementById('admin-supabase-key').value = supabaseKey;
+  
+  const webhookUrl = `${window.location.protocol}//${window.location.host}/api/webhook`;
+  const urlDisplay = document.getElementById('admin-webhook-url-display');
+  if (urlDisplay) urlDisplay.textContent = webhookUrl;
+
   openModal('admin');
 }
 
+function copyWebhookUrl() {
+  const webhookUrl = `${window.location.protocol}//${window.location.host}/api/webhook`;
+  navigator.clipboard.writeText(webhookUrl);
+  alert(`URL de Webhook copiada para a área de transferência:\n\n${webhookUrl}\n\nAgora cole no painel do Mercado Pago Developers!`);
+}
+
 function saveAdminSettings() {
-  const chk = document.getElementById('admin-checkout-url').value.trim();
+  const mpTok = document.getElementById('admin-mp-token').value.trim();
   const url = document.getElementById('admin-supabase-url').value.trim();
   const key = document.getElementById('admin-supabase-key').value.trim();
 
-  if (chk) {
-    checkoutUrl = chk;
-    localStorage.setItem(STORAGE_KEY_CHECKOUT, checkoutUrl);
+  if (mpTok) {
+    mpAccessToken = mpTok;
+    localStorage.setItem(STORAGE_KEY_MP_TOKEN, mpAccessToken);
   }
 
   if (url && key) {
@@ -130,7 +170,36 @@ function saveAdminSettings() {
 
   closeModal('admin');
   checkSupabaseSession();
-  alert('Configurações salvas com sucesso! O botão de checkout e o banco Supabase estão ativos.');
+  alert('✨ Sucesso! Suas credenciais do Mercado Pago e do Supabase foram salvas com sucesso.');
+}
+
+async function testConnections() {
+  let mpStatus = '❌ Não configurado';
+  let spStatus = '❌ Não configurado';
+
+  if (mpAccessToken) {
+    try {
+      const res = await fetch('https://api.mercadopago.com/v1/payment_methods', {
+        headers: { 'Authorization': `Bearer ${mpAccessToken}` }
+      });
+      if (res.ok) mpStatus = '✅ Mercado Pago Conectado e Ativo!';
+      else mpStatus = '❌ Token do Mercado Pago Inválido!';
+    } catch (e) {
+      mpStatus = '❌ Erro de conexão com Mercado Pago';
+    }
+  }
+
+  if (supabaseClient) {
+    try {
+      const { error } = await supabaseClient.from('profiles').select('count', { count: 'exact', head: true });
+      if (!error) spStatus = '✅ Banco Supabase Conectado e Ativo!';
+      else spStatus = `❌ Erro no Supabase: ${error.message}`;
+    } catch (e) {
+      spStatus = '❌ Erro de conexão com Supabase';
+    }
+  }
+
+  alert(`DIAGNÓSTICO DA PLATAFORMA:\n\n• Mercado Pago API: ${mpStatus}\n• Supabase Database: ${spStatus}`);
 }
 
 // Inicializar Aplicação
@@ -138,14 +207,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   loadBranding();
   checkSupabaseSession();
   updateSimulator();
-
-  // Carregar valores no Admin
-  const adminChk = document.getElementById('admin-checkout-url');
-  const adminSpUrl = document.getElementById('admin-supabase-url');
-  const adminSpKey = document.getElementById('admin-supabase-key');
-  if (adminChk) adminChk.value = checkoutUrl;
-  if (adminSpUrl) adminSpUrl.value = supabaseUrl;
-  if (adminSpKey) adminSpKey.value = supabaseKey;
 });
 
 // Checar Sessão de Usuário no Supabase
