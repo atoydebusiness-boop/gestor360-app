@@ -6,6 +6,7 @@ const STORAGE_KEY_GOAL = 'gestor360_monthly_goal_v1';
 const STORAGE_KEY_BRANDING = 'gestor360_company_name_v1';
 const STORAGE_KEY_SUPABASE_URL = 'gestor360_sp_url_v1';
 const STORAGE_KEY_SUPABASE_KEY = 'gestor360_sp_key_v1';
+const STORAGE_KEY_CHECKOUT = 'gestor360_checkout_url_v1';
 
 // Dados Iniciais de Demonstração (Agosto de 2026)
 const INITIAL_TRANSACTIONS = [
@@ -30,6 +31,7 @@ let leads = JSON.parse(localStorage.getItem(STORAGE_KEY_LEADS)) || INITIAL_LEADS
 let geminiApiKey = localStorage.getItem(STORAGE_KEY_API) || '';
 let monthlyGoal = parseFloat(localStorage.getItem(STORAGE_KEY_GOAL)) || 10000.00;
 let companyName = localStorage.getItem(STORAGE_KEY_BRANDING) || 'Seu Negócio';
+let checkoutUrl = localStorage.getItem(STORAGE_KEY_CHECKOUT) || 'https://mercadopago.com.br';
 
 let supabaseUrl = localStorage.getItem(STORAGE_KEY_SUPABASE_URL) || '';
 let supabaseKey = localStorage.getItem(STORAGE_KEY_SUPABASE_KEY) || '';
@@ -77,12 +79,73 @@ function installPWA() {
   }
 }
 
+// Alternar entre Landing Page e Aplicativo
+function enterApp() {
+  document.getElementById('view-landing').classList.add('hidden');
+  document.getElementById('view-app').classList.remove('hidden');
+  document.getElementById('view-app').classList.add('flex');
+  renderApp();
+  window.scrollTo(0, 0);
+}
+
+function showLandingPage() {
+  document.getElementById('view-app').classList.add('hidden');
+  document.getElementById('view-app').classList.remove('flex');
+  document.getElementById('view-landing').classList.remove('hidden');
+  window.scrollTo(0, 0);
+}
+
+function redirectToCheckout() {
+  window.open(checkoutUrl, '_blank');
+}
+
+// Painel de Configurações Admin (Mercado Pago + Supabase)
+function openAdminModal() {
+  document.getElementById('admin-checkout-url').value = checkoutUrl;
+  document.getElementById('admin-supabase-url').value = supabaseUrl;
+  document.getElementById('admin-supabase-key').value = supabaseKey;
+  openModal('admin');
+}
+
+function saveAdminSettings() {
+  const chk = document.getElementById('admin-checkout-url').value.trim();
+  const url = document.getElementById('admin-supabase-url').value.trim();
+  const key = document.getElementById('admin-supabase-key').value.trim();
+
+  if (chk) {
+    checkoutUrl = chk;
+    localStorage.setItem(STORAGE_KEY_CHECKOUT, checkoutUrl);
+  }
+
+  if (url && key) {
+    supabaseUrl = url;
+    supabaseKey = key;
+    localStorage.setItem(STORAGE_KEY_SUPABASE_URL, url);
+    localStorage.setItem(STORAGE_KEY_SUPABASE_KEY, key);
+
+    if (window.supabase) {
+      supabaseClient = window.supabase.createClient(url, key);
+    }
+  }
+
+  closeModal('admin');
+  checkSupabaseSession();
+  alert('Configurações salvas com sucesso! O botão de checkout e o banco Supabase estão ativos.');
+}
+
 // Inicializar Aplicação
 document.addEventListener('DOMContentLoaded', async () => {
   loadBranding();
   checkSupabaseSession();
-  renderApp();
   updateSimulator();
+
+  // Carregar valores no Admin
+  const adminChk = document.getElementById('admin-checkout-url');
+  const adminSpUrl = document.getElementById('admin-supabase-url');
+  const adminSpKey = document.getElementById('admin-supabase-key');
+  if (adminChk) adminChk.value = checkoutUrl;
+  if (adminSpUrl) adminSpUrl.value = supabaseUrl;
+  if (adminSpKey) adminSpKey.value = supabaseKey;
 });
 
 // Checar Sessão de Usuário no Supabase
@@ -92,8 +155,10 @@ async function checkSupabaseSession() {
   const authBtn = document.getElementById('auth-btn-login');
 
   if (supabaseClient) {
-    statusBadge.textContent = 'Banco Supabase Conectado';
-    statusBadge.className = 'text-[10px] text-emerald-400 font-semibold';
+    if (statusBadge) {
+      statusBadge.textContent = 'Banco Supabase Conectado';
+      statusBadge.className = 'text-[10px] text-emerald-400 font-semibold';
+    }
 
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (session && session.user) {
@@ -107,16 +172,14 @@ async function checkSupabaseSession() {
       return;
     }
   } else {
-    if (statusBadge) statusBadge.textContent = 'Modo Local (Offline)';
+    if (statusBadge) statusBadge.textContent = 'Caixa Local (Offline)';
   }
 }
 
-// Buscar Dados do Usuário no Supabase
 async function fetchUserDataFromSupabase() {
   if (!supabaseClient || !currentUser) return;
 
   try {
-    // Buscar Perfil
     const { data: profile } = await supabaseClient.from('profiles').select('*').eq('user_id', currentUser.id).single();
     if (profile) {
       companyName = profile.company_name || companyName;
@@ -126,7 +189,6 @@ async function fetchUserDataFromSupabase() {
       loadBranding();
     }
 
-    // Buscar Transações
     const { data: txData } = await supabaseClient.from('transactions').select('*').eq('user_id', currentUser.id);
     if (txData && txData.length > 0) {
       transactions = txData.map(t => ({
@@ -140,7 +202,6 @@ async function fetchUserDataFromSupabase() {
       saveDataLocal();
     }
 
-    // Buscar Leads
     const { data: leadData } = await supabaseClient.from('leads').select('*').eq('user_id', currentUser.id);
     if (leadData && leadData.length > 0) {
       leads = leadData.map(l => ({
@@ -160,7 +221,6 @@ async function fetchUserDataFromSupabase() {
   }
 }
 
-// Configurar Credenciais do Supabase
 function saveSupabaseConfig() {
   const url = document.getElementById('supabase-url').value.trim();
   const key = document.getElementById('supabase-key').value.trim();
@@ -180,7 +240,6 @@ function saveSupabaseConfig() {
   }
 }
 
-// Modais de Autenticação
 function switchAuthTab(tab) {
   currentAuthTab = tab;
   const title = document.getElementById('auth-modal-title');
@@ -204,7 +263,6 @@ function switchAuthTab(tab) {
   }
 }
 
-// Submeter Autenticação
 async function handleAuthSubmit(e) {
   e.preventDefault();
   const email = document.getElementById('auth-email').value;
@@ -212,9 +270,9 @@ async function handleAuthSubmit(e) {
   const compName = document.getElementById('auth-company').value || 'Minha Empresa';
 
   if (!supabaseClient) {
-    alert('Por favor, configure o Supabase primeiro clicando no botão "Banco Supabase" no rodapé!');
+    alert('Por favor, configure o Supabase primeiro clicando no botão "Painel Admin" para conectar o banco!');
     closeModal('auth');
-    openModal('supabase');
+    openModal('admin');
     return;
   }
 
@@ -236,7 +294,6 @@ async function handleAuthSubmit(e) {
   }
 }
 
-// Sair da Conta (Logout)
 async function handleSignOut() {
   if (supabaseClient) {
     await supabaseClient.auth.signOut();
@@ -248,7 +305,6 @@ async function handleSignOut() {
   }
 }
 
-// Alternar Abas (Tabs)
 function switchTab(tabName) {
   document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
   document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
@@ -269,7 +325,6 @@ function switchTab(tabName) {
   document.getElementById('page-title').textContent = titleMap[tabName] || 'Dashboard Geral';
 }
 
-// Renderização Geral
 function renderApp() {
   const selectedMonth = document.getElementById('month-filter').value;
   
@@ -449,7 +504,11 @@ function saveDataLocal() {
   localStorage.setItem(STORAGE_KEY_LEADS, JSON.stringify(leads));
 }
 
-function openModal(type) { document.getElementById(`modal-${type}`).classList.remove('hidden'); }
+function openModal(type) { 
+  if (type === 'admin') openAdminModal();
+  else document.getElementById(`modal-${type}`).classList.remove('hidden'); 
+}
+
 function closeModal(type) { document.getElementById(`modal-${type}`).classList.add('hidden'); }
 
 function loadBranding() {
