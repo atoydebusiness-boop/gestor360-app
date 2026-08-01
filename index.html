@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestor 360° Inteligente | Sistema de Gestão com IA</title>
+  
+  <!-- Configurações de PWA / Mobile -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="apple-touch-icon" href="https://img.icons8.com/color/192/sparkling.png">
+
+  <!-- Fontes & CDNs -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Lucide Icons, Chart.js & html2pdf CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="bg-dark text-light font-sans antialiased flex h-screen overflow-hidden">
+
+  <!-- Sidebar Lateral -->
+  <aside class="w-64 bg-surface-dark border-r border-glass-border flex flex-col justify-between z-20 transition-all duration-300">
+    <div>
+      <!-- Logo App Customizável -->
+      <div class="h-16 flex items-center justify-between px-5 border-b border-glass-border">
+        <div class="flex items-center gap-3 overflow-hidden">
+          <div id="company-logo-badge" class="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-accent flex items-center justify-center shadow-glow shrink-0">
+            <i data-lucide="sparkles" class="w-5 h-5 text-white"></i>
+          </div>
+          <div class="overflow-hidden">
+            <h1 id="company-name-display" class="font-bold text-sm text-white tracking-wide truncate">Seu Negócio</h1>
+            <span class="text-[10px] text-primary-light font-semibold bg-primary/20 px-2 py-0.5 rounded-full">SISTEMA IA PRO</span>
+          </div>
+        </div>
+        <button onclick="openModal('branding')" title="Personalizar Empresa" class="text-gray-400 hover:text-white p-1">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Links de Navegação -->
+      <nav class="p-4 space-y-1.5">
+        <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn active">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Dashboard 360°</span>
+        </button>
+        <button onclick="switchTab('financial')" id="nav-financial" class="nav-btn">
+          <i data-lucide="wallet"></i>
+          <span>Financeiro</span>
+        </button>
+        <button onclick="switchTab('crm')" id="nav-crm" class="nav-btn">
+          <i data-lucide="users"></i>
+          <span>Funil & WhatsApp</span>
+        </button>
+        <button onclick="switchTab('simulator')" id="nav-simulator" class="nav-btn">
+          <i data-lucide="calculator"></i>
+          <span>Simulador de Metas</span>
+        </button>
+        <button onclick="switchTab('copilot')" id="nav-copilot" class="nav-btn relative overflow-hidden group">
+          <div class="absolute inset-0 bg-gradient-to-r from-primary/30 to-accent/30 opacity-0 group-hover:opacity-100 transition-opacity"></div>
+          <i data-lucide="bot" class="text-accent"></i>
+          <span class="font-semibold text-white">Copiloto IA</span>
+          <span class="ml-auto text-[10px] bg-accent/30 text-accent border border-accent/40 px-1.5 py-0.5 rounded-md">LIVE</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- User & Support Footer -->
+    <div class="p-4 border-t border-glass-border space-y-3">
+      <!-- Botão PWA no Celular -->
+      <button id="pwa-install-btn" onclick="installPWA()" class="w-full bg-accent/20 hover:bg-accent/30 border border-accent/40 text-accent text-xs font-semibold p-2.5 rounded-xl transition-all flex items-center justify-center gap-2 hidden">
+        <i data-lucide="download" class="w-4 h-4"></i> Instalar App no Celular
+      </button>
+
+      <!-- Backup / Exportar Dados -->
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="exportDataJSON()" class="bg-surface-card hover:bg-glass border border-glass-border text-gray-300 text-[11px] font-medium p-2 rounded-lg text-center flex items-center justify-center gap-1">
+          <i data-lucide="download-cloud" class="w-3.5 h-3.5"></i> Backup JSON
+        </button>
+        <button onclick="resetDemoData()" class="bg-surface-card hover:bg-glass border border-glass-border text-gray-400 hover:text-white text-[11px] font-medium p-2 rounded-lg text-center flex items-center justify-center gap-1">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset Demo
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 flex flex-col h-screen overflow-hidden bg-background">
+
+    <!-- Header Topo -->
+    <header class="h-16 border-b border-glass-border px-8 flex items-center justify-between bg-surface-dark/50 backdrop-blur-md">
+      <div>
+        <h2 id="page-title" class="text-xl font-bold text-white tracking-tight">Dashboard Geral</h2>
+        <p id="page-subtitle" class="text-xs text-gray-400">Visão consolidada das suas finanças e clientes</p>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- Campo de Pesquisa Geral -->
+        <div class="relative hidden lg:block">
+          <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-2.5"></i>
+          <input type="text" id="global-search" oninput="handleSearch(this.value)" placeholder="Buscar transação ou lead..." class="bg-surface-card border border-glass-border rounded-lg text-xs text-gray-200 pl-9 pr-3 py-2 outline-none focus:border-primary w-48 focus:w-64 transition-all">
+        </div>
+
+        <!-- Exportar PDF -->
+        <button onclick="exportReportPDF()" class="bg-surface-card hover:bg-glass border border-glass-border text-gray-200 text-xs font-semibold px-3 py-2 rounded-lg transition-all flex items-center gap-1.5">
+          <i data-lucide="file-text" class="w-4 h-4 text-emerald-400"></i> Relatório PDF
+        </button>
+
+        <!-- Período Select -->
+        <select id="month-filter" onchange="renderApp()" class="bg-surface-card border border-glass-border rounded-lg text-xs text-gray-200 px-3 py-2 outline-none focus:border-primary">
+          <option value="all">Todos os Meses (2026)</option>
+          <option value="2026-08" selected>Agosto 2026</option>
+          <option value="2026-07">Julho 2026</option>
+          <option value="2026-06">Junho 2026</option>
+        </select>
+
+        <!-- Botão Novo Lançamento -->
+        <button onclick="openModal('transaction')" class="bg-primary hover:bg-primary-hover text-white text-xs font-semibold px-4 py-2 rounded-lg transition-all flex items-center gap-2 shadow-button">
+          <i data-lucide="plus" class="w-4 h-4"></i> Novo Lançamento
+        </button>
+      </div>
+    </header>
+
+    <!-- Área de Conteúdo Dinâmico com Scroll -->
+    <div id="pdf-report-area" class="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar">
+
+      <!-- ================= SEÇÃO: DASHBOARD ================= -->
+      <section id="view-dashboard" class="tab-content space-y-6">
+        
+        <!-- BARRA DE META DO MÊS -->
+        <div class="bg-surface-dark border border-glass-border rounded-2xl p-5 shadow-card space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <div class="p-2 bg-amber-500/10 rounded-lg text-amber-400">
+                <i data-lucide="trophy" class="w-5 h-5"></i>
+              </div>
+              <div>
+                <h3 class="font-bold text-white text-sm">Meta de Faturamento do Mês</h3>
+                <p class="text-xs text-gray-400">Progresso atual em relação ao objetivo estipulado</p>
+              </div>
+            </div>
+
+            <div class="text-right">
+              <span id="goal-status-text" class="text-xs font-bold text-emerald-400">R$ 0,00 de R$ 10.000,00</span>
+              <button onclick="openModal('goal')" class="ml-3 text-[11px] text-primary-light hover:underline font-semibold">Alterar Meta</button>
+            </div>
+          </div>
+
+          <!-- Barra de Progresso Animada -->
+          <div class="w-full bg-surface-card h-3.5 rounded-full overflow-hidden p-0.5 border border-glass-border">
+            <div id="goal-progress-bar" class="bg-gradient-to-r from-primary via-accent to-emerald-400 h-full rounded-full transition-all duration-1000 shadow-glow" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- 4 Metric Cards no Topo -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+          
+          <div class="card-kpi border-l-4 border-l-emerald-500">
+            <div class="flex justify-between items-start">
+              <div>
+                <span class="text-xs font-medium text-gray-400 uppercase tracking-wider">Faturamento (Entradas)</span>
+                <h3 id="kpi-income" class="text-2xl font-extrabold text-white mt-1">R$ 0,00</h3>
+              </div>
+              <div class="p-2.5 bg-emerald-500/10 rounded-xl text-emerald-400">
+                <i data-lucide="trending-up" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-3 flex items-center text-xs text-emerald-400 font-medium gap-1">
+              <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i> +14.2% este mês
+            </div>
+          </div>
+
+          <div class="card-kpi border-l-4 border-l-rose-500">
+            <div class="flex justify-between items-start">
+              <div>
+                <span class="text-xs font-medium text-gray-400 uppercase tracking-wider">Despesas Totais</span>
+                <h3 id="kpi-expense" class="text-2xl font-extrabold text-white mt-1">R$ 0,00</h3>
+              </div>
+              <div class="p-2.5 bg-rose-500/10 rounded-xl text-rose-400">
+                <i data-lucide="trending-down" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-3 flex items-center text-xs text-gray-400 font-medium">
+              Custos fixos e variáveis acumulados
+            </div>
+          </div>
+
+          <div class="card-kpi border-l-4 border-l-primary">
+            <div class="flex justify-between items-start">
+              <div>
+                <span class="text-xs font-medium text-gray-400 uppercase tracking-wider">Lucro Líquido</span>
+                <h3 id="kpi-profit" class="text-2xl font-extrabold text-white mt-1">R$ 0,00</h3>
+              </div>
+              <div class="p-2.5 bg-primary/10 rounded-xl text-primary-light">
+                <i data-lucide="coins" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-3 flex items-center text-xs text-primary-light font-medium">
+              Margem Líquida: <span id="kpi-margin" class="ml-1 font-bold">0%</span>
+            </div>
+          </div>
+
+          <div class="card-kpi border-l-4 border-l-accent">
+            <div class="flex justify-between items-start">
+              <div>
+                <span class="text-xs font-medium text-gray-400 uppercase tracking-wider">Conversão de Vendas</span>
+                <h3 id="kpi-conversion" class="text-2xl font-extrabold text-white mt-1">0%</h3>
+              </div>
+              <div class="p-2.5 bg-accent/10 rounded-xl text-accent">
+                <i data-lucide="target" class="w-5 h-5"></i>
+              </div>
+            </div>
+            <div class="mt-3 flex items-center text-xs text-gray-400 font-medium">
+              <span id="kpi-deals-count" class="text-white font-semibold">0</span> clientes fechados
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Área de Gráficos -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Gráfico Principal (Linha/Barra: Faturamento vs Despesas) -->
+          <div class="lg:col-span-2 bg-surface-dark border border-glass-border rounded-2xl p-6 shadow-card">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="font-bold text-white text-base">Evolução Financeira</h3>
+                <p class="text-xs text-gray-400">Comparativo mensal entre Receitas e Custos</p>
+              </div>
+              <span class="text-xs bg-surface-card border border-glass-border px-3 py-1 rounded-lg text-gray-300">Ano 2026</span>
+            </div>
+            <div class="h-64 relative">
+              <canvas id="chart-financial"></canvas>
+            </div>
+          </div>
+
+          <!-- Gráfico de Rosca (Origem de Clientes) -->
+          <div class="bg-surface-dark border border-glass-border rounded-2xl p-6 shadow-card flex flex-col justify-between">
+            <div>
+              <h3 class="font-bold text-white text-base">Origem dos Leads</h3>
+              <p class="text-xs text-gray-400">De onde estão vindo seus clientes</p>
+            </div>
+            <div class="h-52 relative my-auto">
+              <canvas id="chart-leads"></canvas>
+            </div>
+            <div id="chart-leads-legend" class="grid grid-cols-2 gap-2 text-xs text-gray-400 pt-2 border-t border-glass-border">
+              <!-- Preenchido via JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabela de Últimos Lançamentos -->
+        <div class="bg-surface-dark border border-glass-border rounded-2xl p-6 shadow-card">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="font-bold text-white text-base">Últimas Transações</h3>
+              <p class="text-xs text-gray-400">Movimentações recentes do seu caixa</p>
+            </div>
+            <button onclick="switchTab('financial')" class="text-xs text-primary-light hover:underline font-medium">Ver tudo →</button>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="text-gray-400 border-b border-glass-border pb-2">
+                  <th class="pb-3 font-semibold">DATA</th>
+                  <th class="pb-3 font-semibold">DESCRIÇÃO</th>
+                  <th class="pb-3 font-semibold">CATEGORIA</th>
+                  <th class="pb-3 font-semibold">TIPO</th>
+                  <th class="pb-3 font-semibold text-right">VALOR</th>
+                  <th class="pb-3 font-semibold text-center">RECIBO</th>
+                </tr>
+              </thead>
+              <tbody id="recent-transactions-table" class="divide-y divide-glass-border">
+                <!-- Preenchido via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SEÇÃO: FINANCEIRO ================= -->
+      <section id="view-financial" class="tab-content space-y-6 hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-bold text-white">Livro Caixa & Lançamentos</h3>
+            <p class="text-xs text-gray-400">Gerencie todas as entradas e saídas de caixa</p>
+          </div>
+          <button onclick="openModal('transaction')" class="bg-primary hover:bg-primary-hover text-white text-xs font-semibold px-4 py-2 rounded-lg transition-all flex items-center gap-2">
+            <i data-lucide="plus" class="w-4 h-4"></i> Adicionar Transação
+          </button>
+        </div>
+
+        <div class="bg-surface-dark border border-glass-border rounded-2xl p-6 shadow-card">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="text-gray-400 border-b border-glass-border pb-3">
+                  <th class="pb-3 font-semibold">DATA</th>
+                  <th class="pb-3 font-semibold">DESCRIÇÃO</th>
+                  <th class="pb-3 font-semibold">CATEGORIA</th>
+                  <th class="pb-3 font-semibold">TIPO</th>
+                  <th class="pb-3 font-semibold text-right">VALOR</th>
+                  <th class="pb-3 font-semibold text-center">RECIBO</th>
+                  <th class="pb-3 font-semibold text-center">AÇÕES</th>
+                </tr>
+              </thead>
+              <tbody id="all-transactions-table" class="divide-y divide-glass-border">
+                <!-- Preenchido via JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SEÇÃO: CRM & WHATSAPP ================= -->
+      <section id="view-crm" class="tab-content space-y-6 hidden">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-lg font-bold text-white">Funil de Vendas & WhatsApp Direct</h3>
+            <p class="text-xs text-gray-400">Clique no ícone de WhatsApp para abrir a conversa com mensagem de vendas pronta</p>
+          </div>
+          <button onclick="openModal('lead')" class="bg-accent hover:opacity-90 text-white text-xs font-semibold px-4 py-2 rounded-lg transition-all flex items-center gap-2">
+            <i data-lucide="user-plus" class="w-4 h-4"></i> Novo Lead / Oportunidade
+          </button>
+        </div>
+
+        <!-- Quadro Kanban CRM -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <!-- Coluna 1: Lead Recebido -->
+          <div class="kanban-col">
+            <div class="flex items-center justify-between mb-3">
+              <span class="font-bold text-xs text-amber-400 uppercase tracking-wider">Novo Lead</span>
+              <span id="count-kanban-lead" class="text-xs bg-amber-400/20 text-amber-400 px-2 py-0.5 rounded-full font-bold">0</span>
+            </div>
+            <div id="kanban-stage-lead" class="space-y-3 min-h-[300px]">
+              <!-- Cards dinamicos -->
+            </div>
+          </div>
+
+          <!-- Coluna 2: Em Contato -->
+          <div class="kanban-col">
+            <div class="flex items-center justify-between mb-3">
+              <span class="font-bold text-xs text-blue-400 uppercase tracking-wider">Em Negociação</span>
+              <span id="count-kanban-contact" class="text-xs bg-blue-400/20 text-blue-400 px-2 py-0.5 rounded-full font-bold">0</span>
+            </div>
+            <div id="kanban-stage-contact" class="space-y-3 min-h-[300px]">
+              <!-- Cards dinamicos -->
+            </div>
+          </div>
+
+          <!-- Coluna 3: Proposta Enviada -->
+          <div class="kanban-col">
+            <div class="flex items-center justify-between mb-3">
+              <span class="font-bold text-xs text-purple-400 uppercase tracking-wider">Proposta Enviada</span>
+              <span id="count-kanban-proposal" class="text-xs bg-purple-400/20 text-purple-400 px-2 py-0.5 rounded-full font-bold">0</span>
+            </div>
+            <div id="kanban-stage-proposal" class="space-y-3 min-h-[300px]">
+              <!-- Cards dinamicos -->
+            </div>
+          </div>
+
+          <!-- Coluna 4: Venda Ganha / Fechado -->
+          <div class="kanban-col">
+            <div class="flex items-center justify-between mb-3">
+              <span class="font-bold text-xs text-emerald-400 uppercase tracking-wider">Venda Ganha 🎉</span>
+              <span id="count-kanban-won" class="text-xs bg-emerald-400/20 text-emerald-400 px-2 py-0.5 rounded-full font-bold">0</span>
+            </div>
+            <div id="kanban-stage-won" class="space-y-3 min-h-[300px]">
+              <!-- Cards dinamicos -->
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SEÇÃO: SIMULADOR DE METAS ================= -->
+      <section id="view-simulator" class="tab-content space-y-6 hidden">
+        <div class="bg-surface-dark border border-glass-border rounded-2xl p-6 shadow-card space-y-6">
+          <div>
+            <h3 class="text-lg font-bold text-white">Simulador de Crescimento & Projeção Futura</h3>
+            <p class="text-xs text-gray-400">Simule como o aumento de vendas e ticket médio afeta seu faturamento nos próximos meses</p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Controles do Simulador -->
+            <div class="space-y-5">
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-2">
+                  <span class="text-gray-300">Vendas Mensais Esperadas:</span>
+                  <span id="sim-sales-val" class="text-primary-light">15 vendas</span>
+                </div>
+                <input type="range" id="sim-sales" min="1" max="100" value="15" oninput="updateSimulator()" class="w-full accent-primary cursor-pointer">
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-2">
+                  <span class="text-gray-300">Ticket Médio por Venda (R$):</span>
+                  <span id="sim-ticket-val" class="text-emerald-400">R$ 500,00</span>
+                </div>
+                <input type="range" id="sim-ticket" min="50" max="5000" step="50" value="500" oninput="updateSimulator()" class="w-full accent-emerald-500 cursor-pointer">
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-2">
+                  <span class="text-gray-300">Custo Fixo Estimado (R$):</span>
+                  <span id="sim-costs-val" class="text-rose-400">R$ 1.500,00</span>
+                </div>
+                <input type="range" id="sim-costs" min="0" max="10000" step="100" value="1500" oninput="updateSimulator()" class="w-full accent-rose-500 cursor-pointer">
+              </div>
+            </div>
+
+            <!-- Resultado da Projeção -->
+            <div class="bg-surface-card p-6 rounded-2xl border border-glass-border space-y-4 flex flex-col justify-center">
+              <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider">Resultado da Projeção Mensal</h4>
+              <div>
+                <span class="text-xs text-gray-400">Faturamento Bruto Projetado:</span>
+                <h3 id="sim-result-gross" class="text-3xl font-extrabold text-white">R$ 7.500,00</h3>
+              </div>
+              <div class="pt-3 border-t border-glass-border flex justify-between items-center">
+                <div>
+                  <span class="text-xs text-gray-400">Lucro Líquido Mensal:</span>
+                  <p id="sim-result-net" class="text-xl font-bold text-emerald-400">R$ 6.000,00</p>
+                </div>
+                <div class="text-right">
+                  <span class="text-xs text-gray-400">Lucro em 1 Ano:</span>
+                  <p id="sim-result-year" class="text-xl font-bold text-accent">R$ 72.000,00</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SEÇÃO: COPILOTO IA ================= -->
+      <section id="view-copilot" class="tab-content space-y-6 hidden">
+        <div class="bg-gradient-to-r from-primary/20 via-accent/20 to-surface-dark border border-glass-border rounded-2xl p-6 shadow-glow">
+          <div class="flex items-start justify-between">
+            <div class="flex items-start gap-4">
+              <div class="w-12 h-12 rounded-2xl bg-accent flex items-center justify-center shadow-lg text-white font-bold text-xl">
+                🤖
+              </div>
+              <div>
+                <h3 class="text-lg font-extrabold text-white">Copiloto Inteligente de Negócios</h3>
+                <p class="text-xs text-gray-300 mt-1">Sua IA analisa os dados financeiros e de vendas da sua empresa em tempo real e fornece recomendações estratégicas para aumentar seu lucro.</p>
+              </div>
+            </div>
+
+            <!-- Configurar API Key do Gemini -->
+            <button onclick="openApiKeyModal()" class="text-xs bg-surface-card border border-glass-border text-gray-300 hover:text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+              <i data-lucide="key" class="w-3.5 h-3.5 text-amber-400"></i> Chave IA Gemini
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Gerador de Análise Instantânea -->
+          <div class="bg-surface-dark border border-glass-border rounded-2xl p-6 shadow-card space-y-4">
+            <h4 class="font-bold text-white text-sm flex items-center gap-2">
+              <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i> Auditoria Rápida com IA
+            </h4>
+            <p class="text-xs text-gray-400">Clique para sintetizar os dados atuais do seu negócio e enviar para a IA:</p>
+
+            <button onclick="runAIAudit('finance')" class="w-full bg-surface-card hover:bg-glass border border-glass-border text-left p-3 rounded-xl transition-all flex items-center justify-between group">
+              <div>
+                <p class="text-xs font-semibold text-white group-hover:text-primary-light">Auditoria Financeira & Custos</p>
+                <p class="text-[11px] text-gray-400">Analisa despesas e sugere cortes</p>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-white"></i>
+            </button>
+
+            <button onclick="runAIAudit('sales')" class="w-full bg-surface-card hover:bg-glass border border-glass-border text-left p-3 rounded-xl transition-all flex items-center justify-between group">
+              <div>
+                <p class="text-xs font-semibold text-white group-hover:text-accent">Estratégia de Vendas & Conversão</p>
+                <p class="text-[11px] text-gray-400">Cria scripts para fechar mais leads</p>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-white"></i>
+            </button>
+
+            <button onclick="runAIAudit('growth')" class="w-full bg-surface-card hover:bg-glass border border-glass-border text-left p-3 rounded-xl transition-all flex items-center justify-between group">
+              <div>
+                <p class="text-xs font-semibold text-white group-hover:text-emerald-400">Plano de Ação Semanal</p>
+                <p class="text-[11px] text-gray-400">Passos claros para dobrar o lucro</p>
+              </div>
+              <i data-lucide="chevron-right" class="w-4 h-4 text-gray-500 group-hover:text-white"></i>
+            </button>
+          </div>
+
+          <!-- Chat/Resposta da IA -->
+          <div class="lg:col-span-2 bg-surface-dark border border-glass-border rounded-2xl p-6 shadow-card flex flex-col h-[480px]">
+            <div class="flex items-center justify-between pb-3 border-b border-glass-border">
+              <span class="text-xs font-bold text-gray-300 flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> RESPOSTA DO COPILOTO REAL
+              </span>
+              <button onclick="copyAiResponse()" class="text-xs text-primary-light hover:underline flex items-center gap-1">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copiar Relatório
+              </button>
+            </div>
+
+            <!-- Area da Resposta -->
+            <div id="ai-response-box" class="flex-1 overflow-y-auto my-4 text-xs text-gray-200 leading-relaxed space-y-3 font-mono bg-surface-card/60 p-4 rounded-xl border border-glass-border">
+              <p class="text-gray-400 italic">Selecione uma das opções ao lado para o Copiloto de IA gerar a análise automática do seu negócio...</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Modal Personalização de Marca -->
+  <div id="modal-branding" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+    <div class="bg-surface-dark border border-glass-border w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-glass-border pb-3">
+        <h3 class="font-bold text-white text-sm">Personalizar Empresa</h3>
+        <button onclick="closeModal('branding')" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div>
+        <label class="block text-gray-400 text-xs mb-1">Nome da Sua Empresa</label>
+        <input type="text" id="branding-input-name" placeholder="Ex: Minha Empresa Digital" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none focus:border-primary text-xs">
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('branding')" class="px-4 py-2 text-xs text-gray-400">Cancelar</button>
+        <button onclick="saveBranding()" class="bg-primary text-white text-xs font-bold px-4 py-2 rounded-lg">Salvar Nome</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Meta do Mês -->
+  <div id="modal-goal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+    <div class="bg-surface-dark border border-glass-border w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-glass-border pb-3">
+        <h3 class="font-bold text-white text-sm">Definir Meta de Faturamento</h3>
+        <button onclick="closeModal('goal')" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div>
+        <label class="block text-gray-400 text-xs mb-1">Valor da Meta Mensal (R$)</label>
+        <input type="number" step="100" id="goal-input-value" placeholder="10000.00" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none focus:border-primary text-xs">
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('goal')" class="px-4 py-2 text-xs text-gray-400">Cancelar</button>
+        <button onclick="saveGoal()" class="bg-emerald-500 text-white text-xs font-bold px-4 py-2 rounded-lg">Salvar Meta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal API Key Gemini -->
+  <div id="modal-apikey" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+    <div class="bg-surface-dark border border-glass-border w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-glass-border pb-3">
+        <h3 class="font-bold text-white text-sm">Configurar Chave IA Google Gemini</h3>
+        <button onclick="closeModal('apikey')" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-gray-400">Insira sua chave gratuita do Google AI Studio para ativar o motor da IA em tempo real:</p>
+      <input type="password" id="gemini-api-key" placeholder="AIzaSy..." class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none focus:border-primary text-xs">
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeModal('apikey')" class="px-4 py-2 text-xs text-gray-400">Cancelar</button>
+        <button onclick="saveApiKey()" class="bg-primary text-white text-xs font-bold px-4 py-2 rounded-lg">Salvar Chave</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Adicionar Lançamento -->
+  <div id="modal-transaction" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+    <div class="bg-surface-dark border border-glass-border w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-glass-border pb-3">
+        <h3 class="font-bold text-white text-sm">Novo Lançamento Financeiro</h3>
+        <button onclick="closeModal('transaction')" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="form-transaction" onsubmit="saveTransaction(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-gray-400 mb-1">Descrição</label>
+          <input type="text" id="tx-desc" required placeholder="Ex: Venda de Serviço / Anúncios Google" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none focus:border-primary">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-gray-400 mb-1">Tipo</label>
+            <select id="tx-type" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none">
+              <option value="income">Entrada (Receita)</option>
+              <option value="expense">Saída (Despesa)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">Valor (R$)</label>
+            <input type="number" step="0.01" id="tx-amount" required placeholder="150.00" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none focus:border-primary">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-gray-400 mb-1">Categoria</label>
+            <select id="tx-category" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none">
+              <option value="Vendas">Vendas</option>
+              <option value="Marketing">Marketing/Anúncios</option>
+              <option value="Ferramentas">Ferramentas/SaaS</option>
+              <option value="Operacional">Operacional</option>
+              <option value="Outros">Outros</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">Data</label>
+            <input type="date" id="tx-date" required class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none">
+          </div>
+        </div>
+
+        <div class="pt-3 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('transaction')" class="px-4 py-2 text-gray-400 hover:text-white">Cancelar</button>
+          <button type="submit" class="bg-primary hover:bg-primary-hover text-white font-bold px-4 py-2 rounded-lg">Salvar Lançamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Adicionar Lead -->
+  <div id="modal-lead" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center hidden">
+    <div class="bg-surface-dark border border-glass-border w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-glass-border pb-3">
+        <h3 class="font-bold text-white text-sm">Novo Lead no CRM</h3>
+        <button onclick="closeModal('lead')" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="form-lead" onsubmit="saveLead(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block text-gray-400 mb-1">Nome do Cliente / Empresa</label>
+          <input type="text" id="lead-name" required placeholder="Ex: Clínica Odontológica Silva" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none focus:border-primary">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-gray-400 mb-1">WhatsApp / Telefone</label>
+            <input type="text" id="lead-phone" placeholder="5511999990000" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none">
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">Valor Estimado (R$)</label>
+            <input type="number" step="0.01" id="lead-value" required placeholder="1200.00" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-gray-400 mb-1">Origem do Lead</label>
+            <select id="lead-source" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none">
+              <option value="Meta Ads">Meta Ads (Insta/FB)</option>
+              <option value="Google Ads">Google Ads</option>
+              <option value="Indicação">Indicação</option>
+              <option value="Organico">Orgânico / Redes</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-gray-400 mb-1">Etapa Inicial</label>
+            <select id="lead-stage" class="w-full bg-surface-card border border-glass-border rounded-lg p-2.5 text-white outline-none">
+              <option value="lead">Novo Lead</option>
+              <option value="contact">Em Negociação</option>
+              <option value="proposal">Proposta Enviada</option>
+              <option value="won">Venda Ganha</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="pt-3 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('lead')" class="px-4 py-2 text-gray-400 hover:text-white">Cancelar</button>
+          <button type="submit" class="bg-accent hover:opacity-90 text-white font-bold px-4 py-2 rounded-lg">Adicionar Lead</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

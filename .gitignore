@@ -1,0 +1,5 @@
+# Archivos a ignorar no Git
+.DS_Store
+node_modules/
+*.log
+.env

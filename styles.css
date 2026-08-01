@@ -1,0 +1,131 @@
+/* CSS Design System para Gestor 360° Inteligente */
+@import url('https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css');
+
+:root {
+  --bg-dark: #090d16;
+  --surface-dark: #111726;
+  --surface-card: #1a2235;
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-light: #818cf8;
+  --accent: #8b5cf6;
+  --accent-light: #a78bfa;
+}
+
+body {
+  background-color: var(--bg-dark);
+  color: #f3f4f6;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Glassmorphism & UI Classes */
+.bg-dark { background-color: var(--bg-dark); }
+.bg-surface-dark { background-color: var(--surface-dark); }
+.bg-surface-card { background-color: var(--surface-card); }
+.border-glass-border { border-color: var(--glass-border); }
+
+.bg-primary { background-color: var(--primary); }
+.bg-primary-hover:hover { background-color: var(--primary-hover); }
+.text-primary-light { color: var(--primary-light); }
+.bg-accent { background-color: var(--accent); }
+.text-accent { color: var(--accent-light); }
+
+.shadow-glow {
+  box-shadow: 0 0 25px -5px rgba(139, 92, 246, 0.3);
+}
+
+.shadow-card {
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+}
+
+.shadow-button {
+  box-shadow: 0 4px 14px 0 rgba(79, 70, 229, 0.39);
+}
+
+/* Nav Button Styling */
+.nav-btn {
+  display: flex;
+  items-center: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #9ca3af;
+  transition: all 0.2s ease;
+  border: 1px solid transparent;
+}
+
+.nav-btn:hover {
+  background-color: var(--surface-card);
+  color: #ffffff;
+}
+
+.nav-btn.active {
+  background-color: rgba(79, 70, 229, 0.15);
+  color: #ffffff;
+  border-color: rgba(99, 102, 241, 0.3);
+  font-weight: 600;
+}
+
+.nav-btn svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* KPI Card */
+.card-kpi {
+  background-color: var(--surface-dark);
+  border-radius: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--glass-border);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card-kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 25px -5px rgba(0, 0, 0, 0.4);
+}
+
+/* Kanban Columns */
+.kanban-col {
+  background-color: rgba(17, 23, 38, 0.6);
+  border: 1px solid var(--glass-border);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+
+.kanban-card {
+  background-color: var(--surface-card);
+  border: 1px solid var(--glass-border);
+  border-radius: 0.75rem;
+  padding: 0.85rem;
+  transition: all 0.2s ease;
+  cursor: grab;
+}
+
+.kanban-card:hover {
+  border-color: var(--primary-light);
+  transform: translateY(-2px);
+}
+
+/* Custom Scrollbar */
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: var(--bg-dark);
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 4px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
