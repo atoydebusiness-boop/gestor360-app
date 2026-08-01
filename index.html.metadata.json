@@ -1,5 +1,5 @@
 {
-  "summary": "Atualização do index.html com o botão destacado do Painel Admin (Mercado Pago API Token + Supabase Credentials) em evidência.",
-  "updatedAt": "2026-08-01T20:20:28.163802800Z",
+  "summary": "Reescrita limpa do index.html com Logo SVG inline (sem problema de cache), remoção do Backup JSON e área de Login em destaque no topo.",
+  "updatedAt": "2026-08-01T20:21:50.059826300Z",
   "userFacing": true
 }
